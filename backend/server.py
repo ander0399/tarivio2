@@ -3284,3 +3284,16 @@ app.add_middleware(
 @app.on_event("shutdown")
 async def shutdown_db_client():
     client.close()
+
+
+import os
+import uvicorn
+
+# ... (todo tu código anterior) ...
+
+if __name__ == "__main__":
+    # Lee el puerto de la variable de entorno 'PORT', si no existe usa el 10000
+    port = int(os.environ.get("PORT", 10000))
+    
+    # Asegúrate de usar host="0.0.0.0" para que sea accesible externamente
+    uvicorn.run(app, host="0.0.0.0", port=port)

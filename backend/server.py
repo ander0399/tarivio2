@@ -16,7 +16,6 @@ from datetime import datetime, timezone, timedelta
 import jwt
 import bcrypt
 import base64
-#from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent
 from documents_database import OFFICIAL_DOCUMENTS, DOCUMENT_CATEGORIES
 from customs_database import WORLDWIDE_CUSTOMS_DATABASE, TRADE_AGREEMENTS_INFO, GLOBAL_RESOURCES, TYPICAL_TARIFFS
 from notifications import (
@@ -73,57 +72,6 @@ db = client[os.environ['DB_NAME']]
 JWT_SECRET = os.environ.get('JWT_SECRET', 'default-secret-key')
 JWT_ALGORITHM = "HS256"
 
-# LLM Config — Emergent proxy key (GPT-5.2)
-EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
-
-# ──────────────────────────────────────────────────────────────────
-# SMART MODEL ROUTER
-# Criteria: use GPT-5.2 for all queries via Emergent proxy
-# ──────────────────────────────────────────────────────────────────
-SONNET_MODEL = "gpt-5.2"
-HAIKU_MODEL  = "gpt-5.2"
-
-# Keywords/patterns that signal a COMPLEX query → use Sonnet
-_COMPLEX_KEYWORDS = [
-    # Classification
-    "clasifica", "classify", "classif", "código taric", "taric code", "hs code",
-    "partida", "subpartida", "heading", "subheading", "nomenclatura",
-    # Trade operations
-    "importar", "exportar", "import", "export", "llevar", "enviar", "mandar",
-    "traer", "mover", "ship", "send", "transport",
-    # Finance & tariffs
-    "arancel", "tariff", "duty", "impuesto", "iva", "vat", "tax", "derechos",
-    "derecho", "tasa", "gravamen", "costo", "cost", "precio",
-    # Trade agreements & regulations
-    "tratado", "agreement", "acuerdo", "tlc", "fta", "mfn", "spg",
-    "regla de origen", "rules of origin", "preferencia",
-    "antidumping", "sanción", "sanction", "embargo", "reach", "cites",
-    "fitosanitario", "phytosanitary", "zoosanitario", "certificado",
-    # Advanced topics
-    "comparativa", "bilateral", "landed cost", "cif", "fob", "incoterm",
-    "estudio de mercado", "market study", "valoración aduanera",
-    "customs valuation", "aduana", "customs", "despacho",
-    # Products / contexts that always imply a trade query
-    "producto", "product", "mercancía", "merchandise", "carga", "cargo",
-]
-
-def select_model(message: str, history_length: int, has_route: bool = False) -> str:
-    """Route to Haiku for simple queries, Sonnet for complex trade/classification ones."""
-    msg_lower = message.lower()
-    # Always Sonnet when message contains known trade/classification terms
-    if any(kw in msg_lower for kw in _COMPLEX_KEYWORDS):
-        return SONNET_MODEL
-    # Always Sonnet once origin+destination are set (mid-conversation analysis)
-    if has_route:
-        return SONNET_MODEL
-    # Sonnet for deep conversations (context coherence matters)
-    if history_length >= 3:
-        return SONNET_MODEL
-    # Long messages imply complexity
-    if len(message) > 200:
-        return SONNET_MODEL
-    # Short greetings, confirmations, simple follow-ups → Haiku
-    return HAIKU_MODEL
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -480,16 +428,6 @@ PRODUCTO: {product_description}
 Si es ambigua, genera preguntas. Si es suficientemente específica, indica que no necesita clarificación."""
 
     try:
-        # chat = LlmChat(
-        #     api_key=EMERGENT_LLM_KEY,
-        #     session_id=f"clarify-{uuid.uuid4()}",
-        #     system_message=system_message
-        # ).with_model("openai", "gpt-5.2")
-        
-        # user_message = UserMessage(text=user_prompt)
-        # response = await chat.send_message(user_message)
-        
-        # clean_response = response.strip()
         clean_response = await ask_ai(system_message, user_prompt)
 
         if "```json" in clean_response:
@@ -612,16 +550,6 @@ Proporciona todos los detalles de importación incluyendo:
 Producto a clasificar: {product_description}"""
     
     try:
-        # chat = LlmChat(
-        #     api_key=EMERGENT_LLM_KEY,
-        #     session_id=f"taric-{uuid.uuid4()}",
-        #     system_message=system_message
-        # ).with_model("openai", "gpt-5.2")
-        
-        # user_message = UserMessage(text=user_prompt)
-        # response = await chat.send_message(user_message)
-        
-        # clean_response = response.strip()
         clean_response = await ask_ai(system_message, user_prompt)
 
         # Remove markdown code blocks
@@ -1358,27 +1286,6 @@ Always respond in valid JSON format:
     "details": "Additional observations IN {lang_name.upper()}"
 }}"""
 
-        # chat = LlmChat(
-        #     api_key=EMERGENT_LLM_KEY,
-        #     session_id=f"image-{uuid.uuid4()}",
-        #     system_message=system_message
-        # ).with_model("openai", "gpt-5.2")
-        
-        # # Create image content
-        # image_content = ImageContent(image_base64=image_data)
-        
-        # user_message = UserMessage(
-        #     text=f"Analyze this image and describe the product for TARIC customs classification. Respond in {lang_name} language. Respond in JSON.",
-        #     file_contents=[image_content]
-        # )
-        
-        # logger.info("Sending image to AI for analysis...")
-        # response = await chat.send_message(user_message)
-        # logger.info(f"Image analysis response received, length: {len(response)}")
-        # logger.info(f"Image analysis response preview: {response[:300]}...")
-        
-        # # Parse response
-        # clean_response = response.strip()
         clean_response = await ask_ai(system_message, user_prompt)
         # Remove markdown code blocks if present
         if "```json" in clean_response:
@@ -1603,21 +1510,6 @@ Incluye:
 
 El estudio debe ser de calidad consultoría profesional. Idioma: {lang_name}."""
 
-        # chat = LlmChat(
-        #     api_key=EMERGENT_LLM_KEY,
-        #     session_id=f"market-{uuid.uuid4()}",
-        #     system_message=system_message
-        # ).with_model("openai", "gpt-5.2")
-        
-        # user_message = UserMessage(text=user_prompt)
-        # response = await chat.send_message(user_message)
-        # logger.info(f"Market study response received, length: {len(response)}")
-        
-        # # Parse response with robust error handling
-        # clean_response = response.strip()
-        clean_response = await ask_ai(system_message, user_prompt)
-        
-        # Remove markdown code blocks
         if "```json" in clean_response:
             clean_response = clean_response.split("```json")[1].split("```")[0]
         elif "```" in clean_response:
@@ -2071,8 +1963,6 @@ async def chat_message(request: ChatRequest, user: dict = Depends(get_current_us
             chat_history_text=""
         )
 
-        # Construir historial de mensajes para LlmChat (últimos 20, excluyendo clarificaciones)
-        # initial_messages reemplaza el system message, así que debemos incluirlo primero
         history_messages = [
             m for m in chat_history.get("messages", [])
             if not m.get("is_clarification")
@@ -2081,7 +1971,6 @@ async def chat_message(request: ChatRequest, user: dict = Depends(get_current_us
         initial_messages = [{"role": "system", "content": system_prompt}]
         for m in history_messages:
             role = "user" if m["role"] == "user" else "assistant"
-            # LlmChat usa formato de lista para contenido de usuario
             if role == "user":
                 initial_messages.append({"role": "user", "content": [{"type": "text", "text": m["content"]}]})
             else:
@@ -2125,13 +2014,6 @@ async def chat_message(request: ChatRequest, user: dict = Depends(get_current_us
         selected_model = select_model(user_message_text, len(history_messages), has_route=bool(origin and destination))
         logger.info(f"Model selected: {selected_model} for message len={len(user_message_text)}")
 
-        # ── LLM CALL ─────────────────────────────────────────────
-        chat = LlmChat(
-            api_key=EMERGENT_LLM_KEY,
-            session_id=f"chat-{session_id}",
-            system_message=system_prompt,
-            initial_messages=initial_messages
-        ).with_model("openai", "gpt-5.2")
 
         ai_response = await chat.send_message(UserMessage(text=user_message_text))
 
@@ -2450,12 +2332,6 @@ FORMATO DE RESPUESTA (JSON):
 Responde SOLO con el JSON válido, sin explicaciones adicionales.
 """
         
-        # Llamar a la IA para calcular
-        chat = LlmChat(
-            api_key=EMERGENT_LLM_KEY,
-            session_id=f"import-cost-{uuid.uuid4()}",
-            system_message=system_prompt
-        ).with_model("openai", "gpt-5.2")
         
         user_prompt = f"""Calcula los costos de importación para:
 - {request.product_description} (HS: {request.hs_code})
@@ -2844,16 +2720,6 @@ Responde SOLO con un JSON válido con esta estructura exacta:
     "confidence": "Alta/Media/Baja"
 }}"""
             
-            # chat = LlmChat(
-            #     api_key=EMERGENT_LLM_KEY,
-            #     session_id=f"batch-{user['id']}-{idx}",
-            #     system_message="Eres un experto en clasificación arancelaria del Sistema Armonizado. Responde solo con JSON válido."
-            # ).with_model("openai", "gpt-5.2")
-            
-            # ai_response = await chat.send_message(UserMessage(text=classification_prompt))
-            # response_text = ai_response if isinstance(ai_response, str) else str(ai_response)
-            
-            # Parse response
             try:
                 # Limpiar la respuesta para obtener solo el JSON
                 # clean_response = response_text.strip()
